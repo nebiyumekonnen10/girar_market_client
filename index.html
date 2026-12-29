@@ -1,47 +1,37 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Title</title>
-
-    <!--  CSS  -->
-    <link rel="stylesheet" href="css/lib/bootstrap.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha512-iecdLmaskl7CVkqkXNQ/ZH/XLlvWZOJyj7Yy7tcenmpD1ypASozpmT/E0iPtmFIB46ZmdtAc9eNBvH0H/ZpiBw==" crossorigin="anonymous" referrerpolicy="no-referrer" />
-    <link rel="stylesheet" href="css/main.css">
-
-    <!--  JS  -->
-    <script src="js/lib/axios.min.js"></script>
-    <script src="js/lib/mustache.js"></script>
-    <script src="js/lib/bootstrap.min.js"></script>
-    <script src="js/lib/jquery.min.js"></script>
-
-    <script src="js/config.js"></script>
-    <script src="js/template-builder.js"></script>
-    <script src="js/services/products-service.js"></script>
-    <script src="js/services/categories-service.js"></script>
-    <script src="js/services/user-service.js"></script>
-    <script src="js/services/profile-service.js"></script>
-    <script src="js/services/shoppingcart-service.js"></script>
-
-    <script src="js/filter.js"></script>
-
-
-    <script src="js/application.js"></script>
-</head>
-<body>
-
-    <header id="header-user"></header>
-
-    <section id="errors">
-    </section>
-
-    <section id="login"></section>
-
-    <main id="main">
-    </main>
-
-    <footer></footer>
-
-
-</body>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Girar Market</title>
+<link rel="icon" href="images/seal.png">
+<link rel="stylesheet" href="market.css">
+<div class="band"></div>
+<header>
+<a href="#" id="home"><img src="images/header.png" alt="Girar Market home"></a>
+<a href="#shop" class="shoplink">Shop</a>
+<label class="search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input id="search" type="search" aria-label="Search groceries" placeholder="Search coffee, spices, fresh produce…"></label>
+<button id="saved"></button><button id="account">Account</button><button id="basket"></button>
+</header>
+<main>
+<section class="hero"><div><h1>A taste of<br>Ethiopia</h1><a href="#shop">Shop now &nbsp; →</a></div></section>
+<nav id="categories" aria-label="Departments"></nav>
+<p role="status" id="notice"></p>
+<section id="shop">
+<div class="tools"><h2 id="heading">Market favorites</h2>
+<select id="sort" aria-label="Sort products"><option value="">Featured</option><option value="low">Price ↑</option><option value="high">Price ↓</option><option value="name">Name A–Z</option></select>
+<details id="filterPanel"><summary>Filters</summary><div class="filters">
+<label>Minimum price ($)<input id="low" type="number" min="0" step=".01"></label>
+<label>Maximum price ($)<input id="high" type="number" min="0" step=".01"></label>
+<label>Category<select id="category"><option value="0">All departments</option></select></label>
+<label>Subcategory<select id="sub"><option value="">All</option></select></label>
+<p id="filterError" role="alert"></p>
+<button id="apply" type="button">Apply filters</button>
+<button id="reset" type="button">Reset filters</button></div></details></div>
+<div id="grid"></div></section>
+</main>
+<section id="cartPage" hidden></section>
+<footer><img width="53" src="images/seal.png" alt="Girar Market">Girar Market <small id="mode"></small><a href="#shop">Shop groceries ↑</a></footer>
+<dialog><button class="close" aria-label="Close">×</button><article></article><p id="error" role="alert"></p></dialog>
+<div id="toast" role="status"></div>
+<script src="config.js"></script><script src="catalog.js"></script><script src="market.js"></script>
 </html>
