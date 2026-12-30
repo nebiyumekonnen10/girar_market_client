@@ -44,8 +44,11 @@ function show(content) {
     if(!dialog.open) dialog.showModal(); dialog.scrollTop=0;
 }
 $('.close').onclick=()=>dialog.close();
+$('#signOut').onclick=()=>{ if(!busy) signOut(); };
 function signOut(){
     token='';
+    loadSaved();
+    favorites=false;
     sessionStorage.removeItem('girarToken');
     update({}); render(); if(location.hash==="#cart") location.hash="shop";
     dialog.close();
@@ -56,6 +59,7 @@ function login(){
         const data=await api('/login','POST',Object.fromEntries(new FormData(e.target)));
         token=data.token;
         sessionStorage.setItem('girarToken',token);
+        loadSaved();
         dialog.close();
         update(await api('/cart'));render();
     });
@@ -87,8 +91,28 @@ const truck=icon('M2 17V5h12v12H8M14 9h4l4 5v3h-2M8 17a2 2 0 1 1-4 0 2 2 0 0 1 4
 const cartIcon=icon('M2 4h3l3 11h11l3-8H6M10 20a1 1 0 1 1-2 0 1 1 0 1 1 2 0M19 20a1 1 0 1 1-2 0 1 1 0 1 1 2 0');
 const pack=p=>sample.find(s=>s.imageUrl===p.imageUrl)?.size||p.subCategory||'';
 const key=p=>p.imageUrl+'|'+p.name;
-const storeKey=preview?'girarPreviewFavorites':'girarFavorites';
-const saved=new Set(JSON.parse(localStorage.getItem(storeKey)||'[]'));
+// Keep favorites separate for each signed-in account on this browser.
+function savedStorageKey(){
+    if(preview)return 'girarPreviewFavorites';
+    if(!token)return null;
+    try{
+        const part=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
+        const bytes=Uint8Array.from(atob(part),c=>c.charCodeAt(0));
+        const subject=JSON.parse(new TextDecoder().decode(bytes)).sub;
+        return typeof subject==='string'&&subject ? 'girarFavorites:'+encodeURIComponent(subject) : null;
+    }catch{return null;}
+}
+const saved=new Set();
+function loadSaved(){
+    saved.clear();
+    const storageKey=savedStorageKey();
+    if(!storageKey)return;
+    try{
+        const values=JSON.parse(localStorage.getItem(storageKey)||'[]');
+        if(Array.isArray(values))values.filter(v=>typeof v==='string').forEach(v=>saved.add(v));
+    }catch{/* Ignore invalid stored favorites. */}
+}
+loadSaved();
 let favorites=false, busy=false, timer;
 let minPrice=0, maxPrice=Infinity;
 const catalogImages=new Set(sample.map(p=>p.imageUrl));
@@ -105,14 +129,17 @@ function update(cart){
     $('#basket').innerHTML=cartIcon+' Cart ('+countItems()+')';
     $('#account').innerHTML=user+'<span>'+(token?'Profile':'Account')+'</span>';
     $('#account').ariaLabel=token?'Profile':'Account';
+    $('#signOut').hidden=!token;
     $('#saved').innerHTML=heart+'<span>Saved'+(saved.size?' ('+saved.size+')':'')+'</span>';
     $('#saved').ariaLabel='Saved products';
     $('#saved').classList.toggle('liked',saved.size>0);
     if(preview)sessionStorage.setItem('girarBasket',JSON.stringify(items.map(x=>[id(x.product),x.quantity])));
 }
 function save(p,yes){
+    const storageKey=savedStorageKey();
+    if(!storageKey)return;
     if(yes)saved.add(key(p));else saved.delete(key(p));
-    localStorage.setItem(storeKey,JSON.stringify([...saved]));
+    localStorage.setItem(storageKey,JSON.stringify([...saved]));
     update({items,total});
 }
 function updateSubcategories(){
@@ -145,7 +172,7 @@ $('#home').onclick=reset;
 $('#reset').onclick=reset;
 $('#apply').onclick=()=>{if(applyPrices())$('#filterPanel').open=false;};
 $('.shoplink').onclick=reset;
-$('#saved').onclick=()=>{reset();favorites=true;render();location.hash='shop';};
+$('#saved').onclick=()=>{if(!preview&&!token)return login();reset();favorites=true;render();location.hash='shop';};
 $('#search').oninput=()=>{
     favorites=false;render();
     if(location.hash==='#cart')location.hash='shop';
@@ -225,10 +252,10 @@ function drawCart(){
     ${items.map(lineMarkup).join('')}</div>
     <aside><h2>Order summary</h2>
     <div>Subtotal (${count}) <b>${money(total)}</b></div>
-    <div>Shipping <b class="free">Free</b></div>
+    <div>Store pickup <b class="free">Free</b></div>
     <div class="estimate">Estimated total <strong>${money(total)}</strong></div>
     <button data-do="checkout">Go to checkout ${arrow}</button>
-    <p>${truck} ${preview?'Preview only · No order will be sent':'Review your delivery address at checkout'}</p></aside></div>`:
+    <p>${truck} ${preview?'Preview only · No order will be sent':'Collect your order at Girar Market'}</p></aside></div>`:
     `<div class="empty">${bag}<h2>Your cart is empty</h2><a href="#shop">Shop groceries ${arrow}</a></div>`}
     ${shelf('Saved for later',products.filter(p=>saved.has(key(p))&&!inCart(p)),'later')}
     ${shelf(items.length?'Pairs well with your cart':'Market favorites',suggestions(),'picks')}`;
@@ -250,15 +277,12 @@ function review(){
     if(!items.length)return;
     const lines=items.map(x=>'<p>'+Number(x.quantity)+' × '+escapeHtml(x.product.name)+' · '+cost(x)+'</p>').join('');
     if(preview)return show('<h2>Preview checkout</h2>'+lines+'<b>Total '+money(total)+'</b><p>Sample cart only. No order has been placed.</p>');
-    return api('/profile').then(profile=>{
-        if(!profile.address||!profile.zip)throw Error('Save your shipping address in Profile before checking out.');
-        show('<h2>Review order</h2>'+lines+'<p>Ship to '+escapeHtml([profile.address,profile.city,profile.state,profile.zip].join(', '))+'</p><p>Total '+money(total)+'</p><button id="place">Place order</button>');
-        $('#place').onclick=handle(async()=>{
-            const result=await api('/orders','POST',{});
-            update({});
-            drawCart();
-            show('<h2>Order placed</h2><p>'+escapeHtml(result.orderId?'Order #'+result.orderId:'Thank you for shopping at Girar Market.')+'</p>');
-        });
+    show('<h2>Review order</h2>'+lines+'<p><strong>Pickup at Girar Market</strong></p><p>We will prepare your order for collection at the store.</p><p>Total '+money(total)+'</p><button id="place">Place order</button>');
+    $('#place').onclick=handle(async()=>{
+        const result=await api('/orders','POST',{});
+        update({});
+        drawCart();
+        show('<h2>Order placed</h2><p>'+escapeHtml(result.orderId?'Order #'+result.orderId:'Thank you for shopping at Girar Market.')+'</p><p>Your order will be prepared for store pickup.</p>');
     });
 }
 async function change(action,p,qty){
@@ -271,6 +295,7 @@ async function change(action,p,qty){
             return;
         }
         if(action==='save'){
+            if(!preview&&!token)return login();
             save(p,!saved.has(key(p)));
             flash(saved.has(key(p))?'Saved '+p.name:'Removed from saved products');
         }else{
