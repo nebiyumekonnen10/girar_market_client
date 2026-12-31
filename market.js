@@ -39,7 +39,7 @@ function handle(action) {
     };
 }
 function show(content) {
-    $('article').innerHTML=content;
+    dialog.querySelector('article').innerHTML=content;
     $('#error').textContent='';
     if(!dialog.open) dialog.showModal(); dialog.scrollTop=0;
 }
@@ -55,7 +55,7 @@ function signOut(){
 }
 function login(){
     show('<h2>Sign in</h2><form><label>Username<input name="username" required autocomplete="username"></label><label>Password<input type="password" name="password" required autocomplete="current-password"></label><button>Sign in</button></form>');
-    $('form').onsubmit=handle(async e=>{
+    dialog.querySelector('form').onsubmit=handle(async e=>{
         const data=await api('/login','POST',Object.fromEntries(new FormData(e.target)));
         token=data.token;
         sessionStorage.setItem('girarToken',token);
@@ -71,7 +71,7 @@ $('#account').onclick=handle(async()=>{
     const fields=['firstName','lastName','phone','email','address','city','state','zip'];
     show('<h2>Profile</h2><button class="plain" id="logout">Sign out</button><form>'+fields.map(k=>'<label>'+k.replace(/([A-Z])/g,' $1')+'<input name="'+k+'" value="'+escapeHtml(data[k])+'"></label>').join('')+'<button>Save profile</button></form>');
     $('#logout').onclick=signOut;
-    $('form').onsubmit=handle(async e=>{
+    dialog.querySelector('form').onsubmit=handle(async e=>{
         await api('/profile','PUT',{...data,...Object.fromEntries(new FormData(e.target))});
         show('<h2>Profile saved</h2>');
     });
@@ -84,7 +84,7 @@ const back=icon('M20 12H4m6-6-6 6 6 6');
 const bin=icon('M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7');
 const countItems=()=>items.reduce((sum,line)=>sum+Number(line.quantity),0);
 const units=n=>n+' '+(n===1?'item':'items');
-const cost=line=>money(line.product.price*line.quantity);
+const cost=line=>money(line.lineTotal??((line.unitPrice??line.product.price)*line.quantity));
 const heart=icon('M20 5a5 5 0 0 0-7 0l-1 1-1-1a5 5 0 0 0-7 7l8 8 8-8a5 5 0 0 0 0-7Z');
 const user=icon('M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0');
 const truck=icon('M2 17V5h12v12H8M14 9h4l4 5v3h-2M8 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0M20 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0');
@@ -125,7 +125,7 @@ function flash(msg){
 }
 function update(cart){
     if(cart)items=Object.values(cart.items||{});
-    total=cart?.total??items.reduce((s,x)=>s+x.quantity*x.product.price,0);
+    total=cart?.total??items.reduce((s,x)=>s+Number(x.lineTotal??(x.quantity*(x.unitPrice??x.product.price))),0);
     $('#basket').innerHTML=cartIcon+' Cart ('+countItems()+')';
     $('#account').innerHTML=user+'<span>'+(token?'Profile':'Account')+'</span>';
     $('#account').ariaLabel=token?'Profile':'Account';
@@ -175,7 +175,7 @@ $('.shoplink').onclick=reset;
 $('#saved').onclick=()=>{if(!preview&&!token)return login();reset();favorites=true;render();location.hash='shop';};
 $('#search').oninput=()=>{
     favorites=false;render();
-    if(location.hash==='#cart')location.hash='shop';
+    if(['#cart','#restaurant'].includes(location.hash))location.hash='shop';
 };
 for(const name of ['low','high'])$('#'+name).oninput=applyPrices;
 for(const name of ['sub','sort'])$('#'+name).onchange=render;
@@ -237,6 +237,9 @@ function shelf(title,list,ref){
     <div class="rail" id="${ref}">${list.map(tile).join('')}</div></section>`;
 }
 function lineMarkup(x){
+    if(x.product.productType==='RESTAURANT'){
+        return restaurantCartLine(x);
+    }
     const p=x.product;
     return `<section class="line"><button class="photo" data-do="details" data-id="${id(p)}"><img src="${photo(p)}" alt="${escapeHtml(p.name)}"></button>
     <div class="info"><h3>${escapeHtml(p.name)}</h3><small>${escapeHtml(pack(p))} · ${money(p.price)} each</small>
@@ -275,7 +278,18 @@ function showCart(){
 }
 function review(){
     if(!items.length)return;
-    const lines=items.map(x=>'<p>'+Number(x.quantity)+' × '+escapeHtml(x.product.name)+' · '+cost(x)+'</p>').join('');
+    const lines=items.map(x=>`
+        <div class="checkoutReviewLine">
+            <img src="${checkoutPhoto(x)}"
+                alt="${escapeHtml(x.product.name)}">
+            <div class="checkoutReviewInfo">
+                <strong>${escapeHtml(x.product.name)}</strong>
+                ${x.customization?`<small>${escapeHtml(x.customization)}</small>`:''}
+                <small>Quantity: ${Number(x.quantity)}</small>
+            </div>
+            <b>${cost(x)}</b>
+        </div>
+    `).join('');
     if(preview)return show('<h2>Preview checkout</h2>'+lines+'<b>Total '+money(total)+'</b><p>Sample cart only. No order has been placed.</p>');
     show('<h2>Review order</h2>'+lines+'<p><strong>Pickup at Girar Market</strong></p><p>We will prepare your order for collection at the store.</p><p>Total '+money(total)+'</p><button id="place">Place order</button>');
     $('#place').onclick=handle(async()=>{
@@ -353,6 +367,13 @@ $('#basket').onclick=handle(async()=>{
 });
 page.addEventListener('click',e=>{if(e.target.closest('a[href="#shop"]'))reset();});
 function route(){
+    if(location.hash==='#restaurant'){
+        showShop();
+        showRestaurant();
+        return;
+    }
+    document.body.classList.remove('inRestaurant');
+    $('#restaurantPage').hidden=true;
     if(location.hash==='#cart'&&(preview||token))showCart();
     else {
         showShop();
