@@ -1,412 +1,236 @@
-.restaurantLink {
-    color: inherit;
-    font-weight: 600;
-    text-decoration: none;
+/* Restaurant */
+.restaurantHero{
+    display:grid;justify-items:start;align-content:center;gap:8px;
+    padding:clamp(22px,2.6vw,36px) 4%;border-radius:14px;color:white;
+    background:linear-gradient(90deg,#181309db,#21130685 36%,transparent 70%),url(images/girar/kitchen.webp) center 52%/cover
 }
-
-body.inRestaurant main {
-    display: none;
+.restaurantHero .eyebrow{color:var(--gold)}
+.restaurantHero .eyebrow:before{background:var(--gold)}
+.restaurantHero h1{font-size:clamp(31px,3.1vw,43px);color:white}
+.restaurantHero p{max-width:46%;text-wrap:pretty}
+.restaurantHero .primary{background:white;color:var(--pine);margin-top:7px}
+.restaurantHero .primary:hover:not(:disabled){background:var(--mint)}
+.menuLinks{position:sticky;top:var(--bar);z-index:5;background:white;gap:24px;border-bottom:1px solid var(--rule);padding-top:4px}
+.menuLinks button{border-bottom:3px solid transparent;min-height:48px;font-size:14px;white-space:nowrap}
+.menuLinks button:is([aria-current=true],:hover){border-color:var(--green);color:var(--green)}
+.menuLinks button:focus-visible{outline-offset:-4px}
+.menuGroup{margin-top:26px;scroll-margin-top:calc(var(--bar) + 68px)}
+.menuGroup h2{margin-bottom:15px;outline:none}
+.restaurantGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap)}
+.restaurantTile{display:flex;flex-direction:column;position:relative;background:white;border:1px solid var(--rule);border-radius:10px;transition:box-shadow .2s}
+.restaurantTile:focus-within{outline:2px solid var(--green);outline-offset:3px}
+.dishPhoto{overflow:hidden;aspect-ratio:2.03;background:var(--surface);border-radius:9px 9px 0 0}
+.restaurantTileImage{width:100%;height:100%;object-fit:cover;transition:transform .3s}
+#signatureMenu .dishPhoto{
+    height:clamp(135px,12.5vw,172px);aspect-ratio:auto;display:grid;place-items:center;
+    background:radial-gradient(ellipse at 33% 15%,#fffcf5,#f4efe6)
 }
-
-#restaurantPage {
-    max-width: 1440px;
-    margin: 0 auto;
-    padding: 28px clamp(16px,4vw,56px) 64px;
+#signatureMenu .restaurantTile:nth-child(2) .dishPhoto{background:linear-gradient(135deg,#f7faf3,#e9eee0)}
+#signatureMenu .restaurantTile:nth-child(3) .dishPhoto{background:linear-gradient(135deg,#fbf5ee,#f3e6db)}
+#signatureMenu .restaurantTile:nth-child(4) .dishPhoto{background:linear-gradient(135deg,#faf8ee,#efe9d4)}
+#signatureMenu .dishPhoto,.plateStage,#platterMenu .dishPhoto{isolation:isolate}
+#signatureMenu img,.plateStage img,#platterMenu img,#signatures img{border-radius:50%;aspect-ratio:1;object-fit:contain;box-shadow:0 5px 9px #59321729}
+#signatureMenu img{height:clamp(119px,11vw,150px);width:auto;min-height:0}
+.dishBody{display:flex;flex-direction:column;gap:7px;padding:14px;flex:1;min-width:0}
+.restaurantTile h3{font-size:17px;letter-spacing:-.02em;line-height:1.22}
+.restaurantTile p{font-size:13px;line-height:1.43;color:var(--subtle);overflow-wrap:anywhere}
+.preparation,.components{display:block}
+.preparation{color:var(--green);font-weight:700}
+.components{margin-top:3px}
+.restaurantTile strong{margin-top:auto;font-size:16px;line-height:1.3}
+.restaurantTile button{
+    display:flex;align-items:center;justify-content:space-between;gap:3px;font-size:13px;
+    border-radius:40px;padding:8px 14px;background:var(--mint);color:var(--green);min-height:36px
 }
+.restaurantTile button:after{content:"";position:absolute;inset:0}
+.restaurantTile button:not(:disabled):active{transform:none}
+#signatureMenu button,.restaurantTile button:is(:hover,:focus-visible){color:white;background:var(--green)}
+#signatureMenu button:hover{background:var(--pine)}
+#platterMenu .restaurantTile,#drinkMenu .restaurantTile{flex-direction:row;align-items:center}
+#platterMenu .dishPhoto{width:34%;max-width:96px;aspect-ratio:1;border-radius:50%;margin-left:12px;overflow:visible}
+#platterMenu .dishBody,#drinkMenu .dishBody{gap:5px;padding:12px}
+#platterMenu h3,#drinkMenu h3{font-size:16px}
+#platterMenu strong,#drinkMenu strong{font-size:14px;font-weight:400;color:var(--subtle)}
+#platterMenu button,#drinkMenu button{padding:0;background:none;justify-content:start;gap:7px;min-height:28px;color:var(--green)}
+#platterMenu button:hover,#drinkMenu button:hover{text-decoration:underline}
+#drinkMenu .restaurantGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#drinkMenu .dishPhoto{width:40%;aspect-ratio:auto;align-self:stretch;position:relative;border-radius:9px 0 0 9px}
+#drinkMenu img{position:absolute;inset:0}
+.restaurantCartImage{object-fit:cover}
+.restaurantCustomization{font-size:13px;margin:5px 0;color:var(--subtle)}
 
-#restaurantPage[hidden] {
-    display: none;
+/* Platter editor. Only the two content panes scroll, never the order bar. */
+dialog:has(#mealForm){
+    width:min(820px,95vw);padding:0;overflow:hidden;scrollbar-gutter:auto;max-height:96dvh;
+    border-radius:16px;box-shadow:0 18px 72px #10211b38
 }
-
-.restaurantHero {
-    background: #244a32;
-    color: #fff;
-    border-radius: 18px;
-    padding: clamp(28px,5vw,72px);
-    margin-bottom: 38px;
+dialog:has(#mealForm)>.close{position:absolute;top:12px;right:14px;margin:0;width:34px;height:34px;box-shadow:none}
+dialog:has(#mealForm) #error:not(:empty){position:absolute;left:10px;right:10px;bottom:78px;background:#fff5ed;padding:9px;border-radius:8px;box-shadow:var(--shadow)}
+#mealForm{
+    display:grid;grid-template-columns:34% minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;
+    height:min(598px,89dvh);margin:0;gap:0;line-height:1.4;font-size:14px
 }
-
-.restaurantHero small {
-    color: #e4cf9d;
-    letter-spacing: .12em;
-    font-weight: 700;
+.mealSummary,.mealOptions{min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#a7b8ae transparent}
+.mealSummary{border-right:1px solid var(--rule);background:var(--surface)}
+.restaurantEditorImage{width:100%;height:clamp(125px,22vh,174px);object-fit:cover;border-radius:10px}
+.plateStage{
+    display:grid;place-items:center;position:relative;overflow:hidden;padding:18px 0;
+    background:radial-gradient(circle at 32% 12%,#f6f8ee,#dce7d9)
 }
-
-.restaurantHero h1 {
-    font-size: clamp(32px,5vw,60px);
-    line-height: 1.08;
-    margin: 18px 0;
+.plateStage:before{content:"";position:absolute;aspect-ratio:1;width:88%;border:1px solid #ffffffae;border-radius:100%;box-shadow:0 0 0 13px #ffffff33;z-index:-1}
+.plateStage img{width:clamp(130px,25dvh,202px);height:auto;max-width:85%;box-shadow:0 8px 17px #60412330}
+.mealCaption{padding:20px}
+.mealCaption h2{margin:0;padding:0;font-size:25px}
+#mealSpecs{color:var(--green);font-size:13px;margin:7px 0 0;font-weight:700}
+.selectionTitle{display:flex;align-items:center;gap:7px;margin:15px 0 9px;padding-top:14px;border-top:1px solid #d7ddd7;font-size:13px;font-weight:700}
+#ingredientCount{font-size:12px;border-radius:10px;background:#e0ede3;color:var(--pine);padding:2px 7px}
+#selectedList{display:flex;gap:5px;flex-wrap:wrap}
+#selectedList small{font-size:13px;line-height:1.55}
+#selectedList em{font-style:normal}
+#selectedList span{border-radius:18px;font-size:12px;background:white;border:1px solid var(--rule);padding:4px 8px}
+.mealOptions{padding:0 22px 22px}
+.mealOptions:before{content:"";display:block;height:16px}
+.mealOptions:focus-visible{outline-offset:-3px}
+.mealOptions .platterType{display:grid;grid-template-columns:98px 1fr;gap:0;align-items:center;margin:0 40px 10px 0;font-size:13px}
+.mealOptions .platterType select{font-size:14px;padding:7px 10px;height:36px;border-radius:7px}
+.mealOptions select:focus-visible{outline:2px solid var(--green);outline-offset:1px}
+.choiceGroup{border:0;margin:0 0 10px;padding:0;min-width:0}
+.choiceGroup legend{padding:0;margin-bottom:6px;font-size:13px}
+.mealOptions .choiceGroup legend{float:left;width:98px;line-height:36px;margin:0}
+.choiceOptions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.choiceOptions label{position:relative;cursor:pointer;min-width:0;font-size:13px}
+.choiceOptions input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}
+.choiceOptions span{display:grid;place-items:center;border:1px solid #d2dcd6;border-radius:7px;background:white;min-height:36px;padding:4px;text-align:center}
+.choiceOptions label:hover span{background:var(--mint)}
+.choiceOptions input:focus-visible+span{outline:2px solid var(--green);outline-offset:2px}
+.choiceOptions input:checked+span{background:var(--green);color:white;border-color:var(--green)}
+#fastingNote{font-size:13px;color:var(--pine);padding:10px;background:var(--mint);border-radius:7px}
+.toppingGroup{margin-top:13px}
+.toppingGroup h3{position:sticky;top:0;background:white;z-index:1;font-size:16px;padding:7px 0 9px;color:var(--pine);border-bottom:1px solid var(--rule)}
+.ingredientRow,.ingredientRow label,.orderBar,.qtyAdjust{display:flex;align-items:center;gap:9px}
+.ingredientRow{border-bottom:1px solid #edf0eb}
+.ingredientRow label{min-height:42px;cursor:pointer;font-size:14px}
+.ingredientRow label:first-child{flex:1;padding:0 4px;font-weight:400}
+.ingredientRow small{font-size:12px}
+.ingredientPrice{margin-left:auto;font-variant-numeric:tabular-nums}
+.ingredientRow input{appearance:none;margin:0;width:17px;height:17px;flex:none;border:1px solid #9eaea5;border-radius:5px;background:white;cursor:inherit;display:grid;place-content:center}
+.ingredientRow input:focus-visible{outline:2px solid var(--green)}
+.ingredientRow input:checked{border-color:var(--green);background:var(--green)}
+.ingredientRow input:checked:after{content:"";width:8px;height:4px;border:solid white;border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
+.ingredientRow:has(:checked){background:#f0f7f3}
+.ingredientRow:has(:checked) label:first-child{font-weight:700}
+.ingredientRow .extra{min-width:120px;justify-content:center;gap:5px;font-size:12px;color:var(--green);position:relative}
+.extra input{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.extra span{display:flex;align-items:center;gap:3px;border:1px solid #adc2b6;padding:4px 8px;border-radius:16px}
+.extra span:before{content:"+"}
+.extra:has(input:checked) span{color:white;background:var(--green);border-color:var(--green)}
+.extra:has(input:checked) span:before{content:"✓"}
+.extra input:focus-visible+span{outline:2px solid var(--green);outline-offset:2px}
+.extra:has(:disabled){color:#65746b;cursor:default}
+.extra:has(:disabled) span{background:var(--surface);border-color:transparent;font-weight:400}
+.extra small:empty{display:none}
+.ingredientRow input{scroll-margin-block:52px 8px}
+.orderBar{grid-column:1/-1;justify-content:space-between;padding:12px 20px;border-top:1px solid var(--rule);background:white;gap:15px;z-index:2}
+.qtyAdjust{gap:0;border-radius:28px;background:var(--surface);border:1px solid var(--rule)}
+.qtyAdjust button{font-size:19px;height:36px;width:37px}
+.qtyAdjust input[type=number]{width:30px;text-align:center;padding:6px 0;border:0;background:none;appearance:textfield;font-weight:700;font-size:14px}
+.qtyAdjust input::-webkit-inner-spin-button,.qtyAdjust input::-webkit-outer-spin-button{appearance:none}
+.restaurantQuote{font-weight:700;font-size:18px;line-height:1.2;margin-left:auto;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;max-height:74px;overflow:auto}
+.restaurantQuote small{display:block;font-size:12px}
+.orderBar>button{min-width:144px;flex:none}
+#drinkForm{display:block}
+#drinkForm .orderBar{padding:14px 0 0;background:transparent;gap:7px}
+#drinkForm .orderBar>button{min-width:0;padding-inline:14px}
+@media(max-width:1020px){
+    .restaurantTile button svg{display:none}
+    .restaurantTile button{justify-content:center;padding-inline:7px}
+    #platterMenu .restaurantGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .dishBody{padding:11px}
 }
-
-.restaurantHero button {
-    background: #f8f5ec;
-    color: #244a32;
-    margin-top: 12px;
+@media(max-width:900px){
+    #signatureMenu .restaurantGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .mealOptions{padding-inline:16px}
+    .mealCaption{padding:16px}
+    #drinkMenu .dishPhoto{width:35%}
+    #drinkMenu h3{font-size:14px}
 }
-
-.restaurantGrid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit,minmax(230px,1fr));
-    gap: 18px;
-    margin: 18px 0 40px;
+@media(max-width:700px){
+    .restaurantHero{border-radius:10px;padding:18px 16px;gap:6px;background-position:55% center;background-image:linear-gradient(90deg,#181309f0,#21130675 68%,#08030019),url(images/girar/kitchen.webp)}
+    .restaurantHero h1{font-size:28px}
+    .restaurantHero p{font-size:13px;max-width:78%}
+    .restaurantHero .primary{font-size:13px;padding-inline:14px}
+    .menuLinks{justify-content:space-between;gap:0;padding:0}
+    .menuLinks button{font-size:clamp(12px,3.4vw,14px);min-height:44px}
+    .menuGroup{scroll-margin-top:calc(var(--bar) + 58px);margin-top:20px}
+    .restaurantGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    #drinkMenu .restaurantGrid{grid-template-columns:1fr}
+    #drinkMenu .dishPhoto{width:36%}
+    .dishBody{padding:10px}
+    .restaurantTile h3{font-size:15px}
+    .restaurantTile p{font-size:12px}
+    .restaurantTile button{font-size:12px;min-height:42px;padding-inline:3px}
+    #platterMenu .restaurantTile{flex-direction:column;align-items:stretch}
+    #platterMenu .dishPhoto{width:80px;margin:12px auto 0}
+    #platterMenu .dishBody{padding:10px;text-align:center;gap:3px}
+    #platterMenu button{justify-content:center;min-height:36px}
+    #signatureMenu .dishPhoto{height:clamp(111px,29vw,137px)}
+    #signatureMenu img{height:clamp(96px,25vw,120px)}
+    dialog:has(#mealForm){width:100%;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border-radius:0}
+    dialog:has(#mealForm)>.close{top:9px;right:9px;width:40px;height:40px}
+    #mealForm{height:100dvh;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+    .mealSummary{display:flex;gap:11px;align-items:center;padding:12px 51px 12px 14px;max-height:24dvh;border:0;background:linear-gradient(115deg,#e2ecdb,#f7f8f3)}
+    .plateStage{flex:none;width:70px;border-radius:50%;padding:0;background:none;overflow:visible}
+    .plateStage img{width:100%;max-width:none}
+    .plateStage:before,.selectionTitle{display:none}
+    .mealCaption{padding:0;min-width:0}
+    .mealCaption h2{font-size:19px}
+    #mealSpecs{font-size:12px;margin:4px 0}
+    #selectedList{flex-wrap:nowrap;overflow:auto;scrollbar-width:thin}
+    #selectedList span,#selectedList small{white-space:nowrap;font-size:12px;padding:2px 6px}
+    #selectedList small{max-width:100%;white-space:normal;padding:0}
+    #selectedList em{display:none}
+    .mealOptions{padding:0 14px 12px}
+    .mealOptions:before{height:12px}
+    .mealOptions .platterType{margin:0 0 8px}
+    .mealOptions .platterType select{font-size:16px;min-height:44px}
+    .choiceGroup{margin-bottom:8px}
+    .choiceOptions span{min-height:44px}
+    .mealOptions .choiceGroup legend{line-height:44px}
+    .toppingGroup{margin-top:10px}
+    .ingredientRow,.ingredientRow label{gap:6px}
+    .ingredientRow label{min-height:44px}
+    .ingredientRow .extra{min-width:104px;gap:3px}
+    .extra span{padding-inline:5px}
+    .orderBar{padding:10px 12px calc(10px + env(safe-area-inset-bottom));gap:8px}
+    .qtyAdjust button{height:42px;width:36px}
+    .qtyAdjust input[type=number]{width:29px;font-size:16px}
+    .orderBar>button{min-width:0;padding:10px 14px;font-size:14px}
+    .orderBar>button svg{display:none}
+    .restaurantQuote{font-size:16px;margin-inline:auto;max-width:35%}
+    .restaurantQuote small{font-size:11px}
 }
-
-.restaurantTile {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 24px;
-    background: #fff;
-    color: #244a32;
-    border: 1px solid #deded5;
-    border-radius: 14px;
+@media(max-width:465px){
+    .mealOptions .choiceGroup legend{float:none;line-height:1.4;width:auto}
+    .orderBar{padding-inline:8px;gap:5px}
+    .orderBar>button,#drinkForm .orderBar>button{padding-inline:10px}
+    .choiceOptions label{font-size:13px}
+    .plateStage{width:58px}
+    #mealSpecs{font-weight:400}
 }
-
-.restaurantTile h3,
-.restaurantTile p {
-    margin: 0;
+@media(max-width:355px){
+    .ingredientRow label:first-child{font-size:13px}
+    .ingredientRow small{font-size:11px}
+    .ingredientRow .extra{min-width:94px}
+    #drinkForm .qtyAdjust button{width:30px}
+    #drinkForm .orderBar>button{padding-inline:7px}
+    .restaurantTile button{font-size:11px}
 }
-
-.restaurantTile p {
-    color: #666;
-    font-size: 14px;
-    line-height: 1.6;
+@media(max-height:480px) and (max-width:700px){
+    .mealSummary{min-height:60px;padding-block:6px}
+    .plateStage,#selectedList{display:none}
+    .orderBar{padding-block:6px}
 }
-
-.restaurantTile strong {
-    font-size: 20px;
-    margin-top: auto;
-}
-
-.restaurantTile button,
-.restaurantHero button,
-.restaurantForm button {
-    border: 0;
-    border-radius: 8px;
-    padding: 12px 18px;
-    cursor: pointer;
-    font-weight: 600;
-}
-
-.restaurantTile button,
-.restaurantForm button {
-    background: #244a32;
-    color: #fff;
-    width: 100%;
-}
-
-.restaurantForm {
-    display: grid;
-    gap: 16px;
-}
-
-.restaurantForm select {
-    width: 100%;
-    padding: 10px;
-    border: 1px solid #ccc;
-    border-radius: 8px;
-    background: white;
-    color: #222;
-}
-
-.ingredientList {
-    display: grid;
-    gap: 8px;
-    max-height: 320px;
-    overflow-y: auto;
-}
-
-.ingredientRow {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 12px;
-    border: 1px solid #deded5;
-    border-radius: 8px;
-}
-
-.ingredientRow[hidden] {
-    display: none;
-}
-
-.ingredientRow label {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin: 0;
-}
-
-.ingredientRow input[type="checkbox"] {
-    width: 18px;
-    height: 18px;
-    accent-color: #244a32;
-}
-
-.ingredientRow small {
-    font-size: 11px;
-    color: #666;
-}
-
-.restaurantQuote {
-    background: #f2f4ee;
-    color: #244a32;
-    padding: 16px;
-    border-radius: 8px;
-    font-size: 20px;
-    font-weight: 700;
-}
-
-.restaurantCartIcon {
-    background: #e9eee5;
-    color: #244a32;
-    padding: 16px;
-    border-radius: 8px;
-    text-align: center;
-}
-
-.restaurantCartLine .info p {
-    font-size: 13px;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
-}
-
-.restaurantCartLine .step span {
-    min-width: 30px;
-    text-align: center;
-}
-
-@media(max-width:650px) {
-    .restaurantGrid {
-        grid-template-columns: 1fr;
-    }
-
-    .restaurantHero {
-        border-radius: 12px;
-    }
-
-    .restaurantLink {
-        font-size: 13px;
-    }
-}
-
-/* Restaurant photography and checkout presentation */
-
-#restaurantPage {
-    width: min(1250px,92%);
-    max-width: none;
-    padding: 24px 0 64px;
-}
-
-body.inRestaurant > header {
-    position: relative;
-    top: auto;
-}
-
-.restaurantTile {
-    padding: 16px;
-    min-width: 0;
-    overflow: hidden;
-}
-
-.restaurantTileImage {
-    display: block;
-    width: 100%;
-    aspect-ratio: 4/3;
-    object-fit: cover;
-    border-radius: 10px;
-    background: #f3f1eb;
-}
-
-.restaurantTile small {
-    font-size: 12px;
-}
-
-.restaurantTile p {
-    margin-top: 0;
-}
-
-.restaurantTile button {
-    margin-top: 4px;
-}
-
-.restaurantTile strong {
-    padding-top: 8px;
-}
-
-.restaurantEditorImage {
-    display: block;
-    width: 100%;
-    height: clamp(140px,24vh,210px);
-    object-fit: cover;
-    border-radius: 12px;
-    margin: 12px 0 18px;
-}
-
-dialog:has(.restaurantForm),
-dialog:has(.checkoutReviewLine) {
-    width: min(620px,94%);
-    max-height: 90dvh;
-    overflow-y: auto;
-}
-
-dialog .close {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-}
-
-.restaurantCartImage {
-    display: block;
-    width: 100%;
-    aspect-ratio: 1/1;
-    object-fit: cover;
-    border-radius: 10px;
-    background: #f3f1eb;
-}
-
-.restaurantCustomization {
-    margin: 6px 0;
-    color: #526359;
-}
-
-.checkoutReviewLine {
-    display: grid;
-    grid-template-columns: 70px minmax(0,1fr) auto;
-    align-items: start;
-    gap: 12px;
-    padding: 14px 0;
-    border-bottom: 1px solid var(--hair);
-}
-
-.checkoutReviewLine img {
-    display: block;
-    width: 70px;
-    height: 70px;
-    object-fit: contain;
-    background: #f5f5f0;
-    border-radius: 8px;
-}
-
-.checkoutReviewInfo {
-    display: grid;
-    gap: 5px;
-    overflow-wrap: anywhere;
-}
-
-.checkoutReviewInfo small {
-    font-size: 12px;
-    line-height: 1.45;
-}
-
-.checkoutReviewLine b {
-    white-space: nowrap;
-}
-
-@media(max-width:960px) {
-    header .shoplink {
-        display: inline-flex;
-        font-size: 13px;
-    }
-
-    header .restaurantLink {
-        font-size: 13px;
-    }
-}
-
-@media(max-width:850px) {
-    body > header {
-        flex-wrap: wrap;
-        height: auto;
-        padding: 12px 0;
-    }
-
-    header .search {
-        flex-basis: 100%;
-        order: 5;
-    }
-}
-
-@media(max-width:700px) {
-    .restaurantCartLine {
-        grid-template-columns: 65px minmax(0,1fr) auto;
-    }
-
-    .restaurantCartImage {
-        grid-area: 1/1/5/2;
-        align-self: start;
-    }
-
-    .restaurantCartLine .info {
-        display: block;
-        grid-area: 1/2/3/4;
-    }
-
-    .restaurantCartLine .step {
-        grid-area: 3/2/4/3;
-    }
-
-    .restaurantCartLine strong {
-        grid-area: 3/3/4/4;
-        align-self: center;
-    }
-
-    .restaurantCartLine .actions {
-        margin-top: 8px;
-    }
-
-    .checkoutReviewLine {
-        grid-template-columns: 52px minmax(0,1fr) auto;
-        gap: 8px;
-    }
-
-    .checkoutReviewLine img {
-        width: 52px;
-        height: 52px;
-    }
-
-    .checkoutReviewLine b {
-        font-size: 14px;
-    }
-}
-
-@media(max-width:650px) {
-    .restaurantGrid {
-        grid-template-columns: repeat(2,minmax(0,1fr));
-        gap: 12px;
-    }
-
-    .restaurantTile {
-        padding: 12px;
-        gap: 9px;
-    }
-
-    .restaurantTile h3 {
-        font-size: 17px;
-    }
-
-    .restaurantTile p {
-        font-size: 12px;
-    }
-
-    .restaurantTile button {
-        font-size: 13px;
-        padding: 11px 8px;
-    }
-
-    .restaurantHero h1 {
-        font-size: clamp(30px,7vw,44px);
-    }
-}
-
-@media(max-width:380px) {
-    .restaurantGrid {
-        grid-template-columns: 1fr;
-    }
-
-    .restaurantCartLine {
-        grid-template-columns: 48px minmax(0,1fr) auto;
-    }
+@media(forced-colors:active){
+    .ingredientRow input:not([data-extra]){appearance:auto}
+    .choiceOptions input:checked+span,.extra input:checked+span{outline:2px solid Highlight;outline-offset:-3px}
 }

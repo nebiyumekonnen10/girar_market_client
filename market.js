@@ -1,11 +1,10 @@
 'use strict';
 const $ = selector => document.querySelector(selector);
-const preview = location.search.includes('preview=1');
 const money = n => '$'+Number(n).toFixed(2);
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => '&#'+c.charCodeAt(0)+';');
 const dialog = $('dialog');
 let products=[], categories=[], selected=0, items=[], total=0;
-let token = preview ? '' : sessionStorage.getItem('girarToken');
+let token = sessionStorage.getItem('girarToken');
 function photo(product) {
     return 'images/products/'+encodeURIComponent(product.imageUrl || 'missing');
 }
@@ -14,15 +13,20 @@ document.addEventListener('error',event=>{
     if(img.tagName==='IMG' && !img.src.endsWith('seal.png')) img.src='images/seal.png';
 },true);
 async function api(path,method='GET',body) {
-    if(preview) throw Error('Preview only');
     const headers={};
     if(token) headers.Authorization='Bearer '+token;
     if(body) headers['Content-Type']='application/json';
-    const response=await fetch(config.baseUrl+path,{method,headers,body:JSON.stringify(body)});
+    let response;
+    try{
+        response=await fetch(config.baseUrl+path,{method,headers,body:JSON.stringify(body)});
+    }catch{
+        throw Error(path==='/orders'?'Order status is unknown. Check with the store before trying again.':'Cannot connect to the market. Please try again.');
+    }
     if(response.status===401 && path!='/login') {
         signOut();
         throw Error('Please sign in again.');
     }
+    if(path==='/register'&&response.status===400) throw Error('Check your entries or try a different username.');
     if(!response.ok) throw Error(path==='/login'?'Check your username and password.':'Request failed ('+response.status+').');
     const text=await response.text();
     return text ? JSON.parse(text) : {};
@@ -31,20 +35,58 @@ function handle(action) {
     return async event=>{
         event.preventDefault();
         const target=event.currentTarget;
-        target.disabled=true;
+        if(target.getAttribute('aria-busy')==='true')return;
+        target.setAttribute('aria-busy','true');
+        const control=target.querySelector('button[type=submit],button:not([type])')||target;
+        if(control.disabled){target.removeAttribute('aria-busy');return;}
+        control.disabled=true;
         $('#error').textContent='';
         try {await action(event);}
-        catch(e){$(dialog.open?'#error':'#notice').textContent=e.message;}
-        finally {target.disabled=false;}
+        catch(e){
+            if(dialog.open){
+                $('#error').textContent=e.message;
+                $('#error').scrollIntoView({block:'nearest'});
+            }else flash(e.message);
+        }
+        finally {
+            target.removeAttribute('aria-busy');
+            if(target.id!=='mealForm'&&target.id!=='drinkForm')control.disabled=false;
+            else if(target.isConnected&&dialog.open)target.dispatchEvent(new Event('input'));
+        }
     };
 }
 function show(content) {
     dialog.querySelector('article').innerHTML=content;
     $('#error').textContent='';
-    if(!dialog.open) dialog.showModal(); dialog.scrollTop=0;
+    const title=dialog.querySelector('h2');
+    title.id='dialogTitle';
+    title.tabIndex=-1;
+    if(!dialog.open)dialog.showModal();
+    title.focus({preventScroll:true});
+    dialog.scrollTop=0;
+    for(const input of dialog.querySelectorAll('input[type=password]')){
+        const wrapper=document.createElement('span');
+        wrapper.className='passwordField';
+        input.replaceWith(wrapper);
+        const toggle=document.createElement('button');
+        toggle.type='button';
+        toggle.textContent='Show';
+        toggle.setAttribute('aria-label','Show password');
+        toggle.onclick=()=>{
+            input.type=input.type==='password'?'text':'password';
+            toggle.textContent=input.type==='password'?'Show':'Hide';
+            toggle.setAttribute('aria-label',toggle.textContent+' password');
+        };
+        wrapper.append(input,toggle);
+    }
 }
-$('.close').onclick=()=>dialog.close();
-$('#signOut').onclick=()=>{ if(!busy) signOut(); };
+$('.close').onclick=()=>{if(!dialog.classList.contains('sending'))dialog.close();};
+dialog.addEventListener('cancel',e=>{if(dialog.classList.contains('sending'))e.preventDefault();});
+dialog.addEventListener('click',e=>{
+    if(e.target!==dialog||dialog.classList.contains('sending'))return;
+    const r=dialog.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
+});
 function signOut(){
     token='';
     loadSaved();
@@ -53,8 +95,16 @@ function signOut(){
     update({}); render(); if(location.hash==="#cart") location.hash="shop";
     dialog.close();
 }
-function login(){
-    show('<h2>Sign in</h2><form><label>Username<input name="username" required autocomplete="username"></label><label>Password<input type="password" name="password" required autocomplete="current-password"></label><button>Sign in</button></form>');
+function login(created=false){
+    show(`<div class="eyebrow">Girar Market</div><h2>Sign in</h2>
+        <p>${created?'Account created. Sign in to start shopping.':'Access your cart, saved items and profile.'}</p>
+        <form>
+          <label>Username<input name="username" required autocomplete="username"></label>
+          <label>Password<input type="password" name="password" required autocomplete="current-password"></label>
+          <button>Sign in</button>
+        </form>
+        <button class="plain" id="register">Create an account</button>`);
+    $('#register').onclick=register;
     dialog.querySelector('form').onsubmit=handle(async e=>{
         const data=await api('/login','POST',Object.fromEntries(new FormData(e.target)));
         token=data.token;
@@ -62,18 +112,47 @@ function login(){
         loadSaved();
         dialog.close();
         update(await api('/cart'));render();
+        if(location.hash==='#cart')route();
+        flash('Signed in');
+    });
+}
+function register(){
+    show(`<div class="eyebrow">Girar Market</div><h2>Create an account</h2>
+        <form>
+          <label>Username<input name="username" autocomplete="username" required></label>
+          <label>Password<input name="password" type="password" autocomplete="new-password" required></label>
+          <label>Confirm password<input name="confirmPassword" type="password" autocomplete="new-password" required></label>
+          <button>Create account</button>
+        </form>
+        <button id="returnLogin" class="plain">Back to sign in</button>`);
+    $('#returnLogin').onclick=()=>login();
+    dialog.querySelector('form').onsubmit=handle(async e=>{
+        const fields=Object.fromEntries(new FormData(e.target));
+        if(fields.password!==fields.confirmPassword)throw Error('The passwords do not match.');
+        await api('/register','POST',{...fields,role:'USER'});
+        login(true);
     });
 }
 $('#account').onclick=handle(async()=>{
-    if(preview) return show('<h2>Preview mode</h2><p>Open index.html with your API running to sign in.</p>');
-    if(!token) return login();
-    const data=await api('/profile');
-    const fields=['firstName','lastName','phone','email','address','city','state','zip'];
-    show('<h2>Profile</h2><button class="plain" id="logout">Sign out</button><form>'+fields.map(k=>'<label>'+k.replace(/([A-Z])/g,' $1')+'<input name="'+k+'" value="'+escapeHtml(data[k])+'"></label>').join('')+'<button>Save profile</button></form>');
-    $('#logout').onclick=signOut;
+    if(!token)return login();
+    let data;
+    try{data=await api('/profile');}
+    catch(e){
+        if(!token)throw e;
+        show('<h2>Profile unavailable</h2><p>'+escapeHtml(e.message)+'</p><button class="plain" id="logout">Sign out</button>');
+        $('#logout').onclick=()=>{if(!busy)signOut();};
+        return;
+    }
+    const fields={firstName:'First name',lastName:'Last name',phone:'Phone',email:'Email',address:'Address',city:'City',state:'State',zip:'ZIP code'};
+    show(`<div class="eyebrow">Your account</div><h2>Profile</h2>
+        <form class="profile">${Object.entries(fields).map(([k,label])=>
+            `<label>${label}<input name="${k}" value="${escapeHtml(data[k])}"></label>`).join('')}
+        <button>Save profile</button></form>
+        <button class="plain" id="logout">Sign out</button>`);
+    $('#logout').onclick=()=>{if(!busy)signOut();};
     dialog.querySelector('form').onsubmit=handle(async e=>{
         await api('/profile','PUT',{...data,...Object.fromEntries(new FormData(e.target))});
-        show('<h2>Profile saved</h2>');
+        show('<h2>Profile saved</h2><p>Your contact details have been updated.</p>');
     });
 });
 const page=$('#cartPage');
@@ -87,13 +166,20 @@ const units=n=>n+' '+(n===1?'item':'items');
 const cost=line=>money(line.lineTotal??((line.unitPrice??line.product.price)*line.quantity));
 const heart=icon('M20 5a5 5 0 0 0-7 0l-1 1-1-1a5 5 0 0 0-7 7l8 8 8-8a5 5 0 0 0 0-7Z');
 const user=icon('M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0');
-const truck=icon('M2 17V5h12v12H8M14 9h4l4 5v3h-2M8 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0M20 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0');
+const pickupIcon=icon('M3 10v11h18V10M2 10l3-7h14l3 7H2M9 21v-7h6v7');
+const cutlery=icon('M3 2v6q0 3 3.5 3T10 8V2M6.5 2v20M20 22V2q-6 3-5 12h5');
 const cartIcon=icon('M2 4h3l3 11h11l3-8H6M10 20a1 1 0 1 1-2 0 1 1 0 1 1 2 0M19 20a1 1 0 1 1-2 0 1 1 0 1 1 2 0');
+$('#dock').innerHTML=`<a href="#" data-home>${icon('M3 10l9-8 9 8v11h-6v-7H9v7H3z')}Home</a>
+    <a data-all href="#shop">${bag}Groceries</a>
+    <a href="#restaurant">${cutlery}Restaurant</a>
+    <button id="mobileBag">${cartIcon}Cart<b id="mobileCount">0</b></button>
+    <button id="mobileAccount">${user}<span id="profileLabel">Account</span></button>`;
+$('#mobileBag').onclick=()=>$('#basket').click();
+$('#mobileAccount').onclick=()=>$('#account').click();
 const pack=p=>sample.find(s=>s.imageUrl===p.imageUrl)?.size||p.subCategory||'';
 const key=p=>p.imageUrl+'|'+p.name;
 // Keep favorites separate for each signed-in account on this browser.
 function savedStorageKey(){
-    if(preview)return 'girarPreviewFavorites';
     if(!token)return null;
     try{
         const part=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
@@ -121,25 +207,36 @@ const inCart=p=>items.find(x=>id(x.product)===id(p));
 function flash(msg){
     clearTimeout(timer);
     $('#toast').textContent=msg;
+    if(msg.startsWith('Added')&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+        for(const counter of document.querySelectorAll('#basket b,#mobileCount'))counter.animate?.([{transform:'scale(1)'},{transform:'scale(1.35)'},{transform:'scale(1)'}],{duration:320});
+    }
     timer=setTimeout(()=>$('#toast').textContent='',2600);
 }
 function update(cart){
     if(cart)items=Object.values(cart.items||{});
     total=cart?.total??items.reduce((s,x)=>s+Number(x.lineTotal??(x.quantity*(x.unitPrice??x.product.price))),0);
-    $('#basket').innerHTML=cartIcon+' Cart ('+countItems()+')';
-    $('#account').innerHTML=user+'<span>'+(token?'Profile':'Account')+'</span>';
-    $('#account').ariaLabel=token?'Profile':'Account';
-    $('#signOut').hidden=!token;
-    $('#saved').innerHTML=heart+'<span>Saved'+(saved.size?' ('+saved.size+')':'')+'</span>';
-    $('#saved').ariaLabel='Saved products';
+    $('#basket').innerHTML=cartIcon+'<span>Cart</span><b>'+countItems()+'</b>';
+    $('#basket').ariaLabel='Cart, '+units(countItems());
+    $('#account').innerHTML=user;
+    $('#account').title=$('#account').ariaLabel=token?'Profile':'Account';
+    $('#account').classList.toggle('signed',!!token);
+    $('#saved').innerHTML=heart;
+    $('#saved').ariaLabel='Saved products, '+saved.size;
     $('#saved').classList.toggle('liked',saved.size>0);
-    if(preview)sessionStorage.setItem('girarBasket',JSON.stringify(items.map(x=>[id(x.product),x.quantity])));
+    $('#mobileCount').textContent=countItems();
+    $('#profileLabel').textContent=token?'Profile':'Account';
+    $('#saved').setAttribute('aria-pressed',String(favorites&&!$('#shop').hidden));
+
 }
 function save(p,yes){
     const storageKey=savedStorageKey();
     if(!storageKey)return;
     if(yes)saved.add(key(p));else saved.delete(key(p));
-    localStorage.setItem(storageKey,JSON.stringify([...saved]));
+    try{localStorage.setItem(storageKey,JSON.stringify([...saved]));}
+    catch{
+        if(yes)saved.delete(key(p));else saved.add(key(p));
+        throw Error('Allow browser storage to save items.');
+    }
     update({items,total});
 }
 function updateSubcategories(){
@@ -165,17 +262,34 @@ function reset(){
     selected=0; favorites=false; minPrice=0; maxPrice=Infinity;
     for(const name of ['search','low','high','sub','sort'])$('#'+name).value='';
     $('#category').value='0';updateSubcategories();
-    $('#filterError').textContent='';$('#filterPanel').open=false;
+    $('#filterError').textContent='';$('#filterPanel').close();
     render();
 }
-$('#home').onclick=reset;
+document.querySelectorAll('[data-home],#home,[data-all]').forEach(link=>link.onclick=()=>{reset();window.scrollTo(0,0);});
+const filters=$('#filterPanel');
+$('#filtersOpen').onclick=()=>filters.showModal();
+filters.querySelector('.close').onclick=()=>filters.close();
+filters.addEventListener('click',event=>{
+    if(event.target!==filters)return;
+    const r=filters.getBoundingClientRect();
+    if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)filters.close();
+});
+$('.skip').onclick=e=>{e.preventDefault();$('#content').focus();};
 $('#reset').onclick=reset;
-$('#apply').onclick=()=>{if(applyPrices())$('#filterPanel').open=false;};
-$('.shoplink').onclick=reset;
-$('#saved').onclick=()=>{if(!preview&&!token)return login();reset();favorites=true;render();location.hash='shop';};
+$('#apply').onclick=()=>{if(applyPrices())filters.close();};
+filters.addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();$('#apply').click();}
+});
+$('#search').onkeydown=e=>{if(e.key==='Enter')e.target.blur();};
+$('#saved').onclick=()=>{if(!token)return login();reset();favorites=true;render();location.hash='shop';window.scrollTo(0,0);};
 $('#search').oninput=()=>{
     favorites=false;render();
-    if(['#cart','#restaurant'].includes(location.hash))location.hash='shop';
+    if(location.hash!=='#shop'){
+        try{history.pushState(null,'','#shop');}
+        catch{location.hash='shop';return;}
+        route();
+    }
+    else window.scrollTo(0,0);
 };
 for(const name of ['low','high'])$('#'+name).oninput=applyPrices;
 for(const name of ['sub','sort'])$('#'+name).onchange=render;
@@ -191,25 +305,89 @@ function tile(p){
     const liked=saved.has(key(p)), name=escapeHtml(p.name),line=inCart(p);
     return `<div class="tile">
     <button data-do="save" class="save ${liked?'liked':''}" aria-label="Save ${name}" aria-pressed="${liked}" data-id="${id(p)}">${heart}</button>
-    <button class="details" data-do="details" data-id="${id(p)}"><img alt="" src="${photo(p)}"><strong>${name}</strong></button>
+    <button class="details" data-do="details" data-id="${id(p)}"><span class="productImage"><img loading="lazy" alt="" src="${photo(p)}"></span><strong>${name}</strong></button>
     <small>${escapeHtml(pack(p))}</small>
     <div class="buy"><b>${money(p.price)}</b>${line?step(p,line.quantity):`<button class="add" data-do="add" data-id="${id(p)}" aria-label="Add ${name}" ${p.stock===0?'disabled':''}>${p.stock===0?'Sold out':'+ Add'}</button>`}</div></div>`;
 }
+const showcases=[
+    ['Coffee & Tea','coffee'],['Spices','berbere'],['Bakery','injera'],
+    ['Fresh Produce','avocado'],['Grains & Pulses','lentils'],['Pantry','honey'],
+    ['Snacks','sambusa'],['Dairy','ayib'],['Pantry Staples','oil']
+];
+function setupHome(){
+    const track=$('#discover');
+    const rank=c=>showcases.findIndex(([label])=>c.name.toLowerCase().includes(label.toLowerCase())&&
+        !(label==='Pantry'&&c.name==='Pantry Staples'));
+    const ordered=[...categories].sort((a,b)=>(rank(a)<0?99:rank(a))-(rank(b)<0?99:rank(b)));
+    track.innerHTML=ordered.map(c=>{
+        const name=showcases[rank(c)]?.[1];
+        const choices=products.filter(p=>Number(p.categoryId)===Number(c.categoryId));
+        const item=choices.find(p=>p.imageUrl===name+'.webp')||choices[0];
+        return `<button data-cat="${Number(c.categoryId)}">${item?'<span><img src="'+photo(item)+'" alt=""></span>':bag}${escapeHtml(c.name)}</button>`;
+    }).join('');
+    track.onclick=e=>{
+        const btn=e.target.closest('button');
+        if(!btn)return;
+        reset();
+        selected=Number(btn.dataset.cat);
+        $('#category').value=String(selected);updateSubcategories();
+        location.hash='shop';
+    };
+    const edges=()=>{
+        track.previousElementSibling.hidden=track.scrollLeft<2;
+        track.nextElementSibling.hidden=track.scrollLeft+track.clientWidth>=track.scrollWidth-2;
+    };
+    track.onscroll=edges;
+    new ResizeObserver(edges).observe(track);
+    $('#signatures').innerHTML=Object.entries(signatureNames).map(([code,label])=>
+        `<a href="#restaurant" data-recipe="${code}">${restaurantImage(code,label,'')}<span>${label} ${arrow}</span></a>`).join('');
+    $('#homeBuilder').onclick=()=>{requestedRecipe='BUILD';};
+    $('#signatures').onclick=e=>{
+        const link=e.target.closest('a');
+        if(link&&!e.ctrlKey&&!e.metaKey)requestedRecipe=link.dataset.recipe;
+    };
+}
+// Rebuilding a shelf should not lose a keyboard shopper's position.
+function restoreTileFocus(active,area){
+    const productId=Number(active?.dataset.id);
+    if(!productId||active.isConnected)return;
+    const action=active.dataset.do;
+    const next=area.querySelector('[data-id="'+productId+'"][data-do="'+action+'"]:not(:disabled)')
+        ||area.querySelector('[data-id="'+productId+'"][data-do="more"]')
+        ||area.querySelector('input[data-id="'+productId+'"]');
+    next?.focus({preventScroll:true});
+}
 function render(){
+    const active=document.activeElement;
+    const position=$('#homePicks')?.scrollLeft||0;
+    if(!$('#landing').hidden){
+        $('#featured').innerHTML=shelf('Market favorites',products.slice(0,10),'homePicks');
+        if($('#homePicks'))$('#homePicks').scrollLeft=position;
+        restoreTileFocus(active,$('#featured'));
+    }
+    if($('#shop').hidden)return;
+
     const query=$('#search').value.trim().toLowerCase();
     const shown=products.filter(p=>(!favorites||saved.has(key(p)))&&(!selected||Number(p.categoryId)===selected)&&Number(p.price)>=minPrice&&Number(p.price)<=maxPrice&&(!$('#sub').value||p.subCategory===$('#sub').value)&&[p.name,p.description,p.subCategory].join(' ').toLowerCase().includes(query));
     if($('#sort').value==='name')shown.sort((a,b)=>a.name.localeCompare(b.name));
     if($('#sort').value==='high')shown.sort((a,b)=>b.price-a.price);
     if($('#sort').value==='low')shown.sort((a,b)=>a.price-b.price);
-    const heading=favorites?'Saved products':query?'Search results':categories.find(c=>Number(c.categoryId)===selected)?.name||'Market favorites';
-    $('#heading').innerHTML=escapeHtml(heading)+' <small>'+shown.length+'</small>';
+    const heading=favorites?'Saved products':query?'Search results':categories.find(c=>Number(c.categoryId)===selected)?.name||'All groceries';
+    $('#heading').innerHTML=escapeHtml(heading)+' <small aria-live="polite">'+shown.length+'</small>';
     const nav=$('#categories'),offset=nav.scrollLeft;
     nav.innerHTML=[{categoryId:0,name:'All groceries'},...categories].map(c=>{
-        const p=products.find(p=>Number(p.categoryId)===Number(c.categoryId));
-        return '<button data-cat="'+Number(c.categoryId)+'" class="'+(selected===Number(c.categoryId)&&!favorites?'active':'')+'">'+(p?'<img alt="" src="'+photo(p)+'">':bag)+escapeHtml(c.name)+'</button>';
+        const on=selected===Number(c.categoryId)&&!favorites;
+        return `<button data-cat="${Number(c.categoryId)}" aria-pressed="${on}">${escapeHtml(c.name)}</button>`;
     }).join('');
     nav.scrollLeft=offset;
-    $('#grid').innerHTML=shown.map(tile).join('')||'<p class="none">'+(favorites?'No saved products here yet. Tap a heart to save a favorite.':'No matches. Try a different search.')+' <button data-do="reset">View all</button></p>';
+    const filters=[categories.find(c=>selected&&Number(c.categoryId)===selected)?.name,query?'“'+$('#search').value.trim()+'”':'',$('#sub').value,
+        minPrice?'From '+money(minPrice):'',maxPrice<Infinity?'Up to '+money(maxPrice):''].filter(Boolean);
+    $('#saved').setAttribute('aria-pressed',String(favorites&&!$('#shop').hidden));
+    $('#applied').innerHTML=filters.length?filters.map(s=>'<span>'+escapeHtml(s)+'</span>').join('')+' <button data-do="reset">Clear all</button>':'';
+    $('#apply').textContent='Show '+units(shown.length);
+    $('#grid').innerHTML=shown.map(tile).join('')||'<div class="none">'+(favorites?heart+'<h2>No saved items here</h2>Use the heart on a product to save it.':bag+'<h2>No matches</h2>Try another search or clear your filters.')+' <button data-do="reset">View all groceries</button></div>';
+    restoreTileFocus(active,$('#grid'));
+    if(active?.dataset.cat)nav.querySelector('[data-cat="'+active.dataset.cat+'"]')?.focus({preventScroll:true});
 }
 $('#categories').onclick=e=>{
     const btn=e.target.closest('button');if(!btn)return;
@@ -246,28 +424,50 @@ function lineMarkup(x){
     <div class="actions"><button data-do="later" data-id="${id(p)}">${heart} Save for later</button><button data-do="remove" data-id="${id(p)}">${bin} Remove</button></div></div>
     ${step(p,x.quantity)}<strong>${cost(x)}</strong></section>`;
 }
+function cartSections(){
+    const groceries=items.filter(x=>x.product.productType!=='RESTAURANT');
+    const meals=items.filter(x=>x.product.productType==='RESTAURANT');
+    function list(title,lines,mark){
+        if(!lines.length)return '';
+        return `<section class="lines"><div class="store">${mark}<h2>${title}</h2><small>${units(lines.reduce((n,x)=>n+Number(x.quantity),0))}</small></div>
+            ${lines.map(lineMarkup).join('')}</section>`;
+    }
+    return list('Groceries',groceries,bag)+list('From the kitchen',meals,cutlery);
+}
 function drawCart(){
+    const previous=document.activeElement;
     const count=units(countItems()), offsets=[...page.querySelectorAll('.rail')].map(r=>[r.id,r.scrollLeft]);
-    page.innerHTML=`<div class="cartHead"><a href="#shop">${back} Continue shopping</a></div>
-    <div class="title"><h1>Your cart</h1><span>${count}</span></div>
+    page.innerHTML=`<div class="cartHead"><a href="#shop">${back} Continue shopping</a>
+        <a href="#restaurant">Restaurant ${arrow}</a></div>
+    <div class="title"><h1>Your cart</h1><span>${count}</span>
+    ${items.length?'<button data-do="clear">Clear cart</button>':''}</div>
     <div id="cartError" role="alert"></div>
-    ${items.length?`<div class="columns"><div class="lines"><div class="store">${bag} Girar Market<button data-do="clear">Clear cart</button></div>
-    ${items.map(lineMarkup).join('')}</div>
+    ${items.length?`<div class="columns"><div class="baskets">${cartSections()}</div>
     <aside><h2>Order summary</h2>
     <div>Subtotal (${count}) <b>${money(total)}</b></div>
     <div>Store pickup <b class="free">Free</b></div>
-    <div class="estimate">Estimated total <strong>${money(total)}</strong></div>
-    <button data-do="checkout">Go to checkout ${arrow}</button>
-    <p>${truck} ${preview?'Preview only · No order will be sent':'Collect your order at Girar Market'}</p></aside></div>`:
-    `<div class="empty">${bag}<h2>Your cart is empty</h2><a href="#shop">Shop groceries ${arrow}</a></div>`}
+    <div class="estimate">Order total <strong>${money(total)}</strong></div>
+    <button data-do="checkout">Review order ${arrow}</button>
+    <p>${pickupIcon} Collect your order at Girar Market</p></aside></div>
+    <div class="mobileCheckout"><span><small>${count} · Pickup</small><b>${money(total)}</b></span>
+        <button class="primary" data-do="checkout">Review order ${arrow}</button></div>`:
+    `<div class="empty">${bag}<h2>Your cart is empty</h2>
+        <p>Choose groceries and a meal for one store pickup.</p>
+        <div><a href="#shop">Shop groceries ${arrow}</a><a href="#restaurant">View menu ${cutlery}</a></div></div>`}
     ${shelf('Saved for later',products.filter(p=>saved.has(key(p))&&!inCart(p)),'later')}
     ${shelf(items.length?'Pairs well with your cart':'Market favorites',suggestions(),'picks')}`;
+    restoreTileFocus(previous,page);
+    if(previous?.dataset.item){
+        const sameLine='[data-item="'+Number(previous.dataset.item)+'"]';
+        (page.querySelector(sameLine+'[data-restaurant-cart="'+previous.dataset.restaurantCart+'"]:not(:disabled)')
+            ||page.querySelector(sameLine+'[data-restaurant-cart="more"]'))?.focus({preventScroll:true});
+    }
     for(const [k,offset] of offsets)if($('#'+k))$('#'+k).scrollLeft=offset;
 }
 function showShop(){
     page.hidden=true;
     document.body.classList.remove('inCart');
-    document.title='Girar Market | Ethiopian groceries';
+    document.title=location.hash==='#shop'?'Groceries | Girar Market':'Girar Market | Ethiopian groceries & restaurant';
 }
 function showCart(){
     document.body.classList.add('inCart');
@@ -278,25 +478,54 @@ function showCart(){
 }
 function review(){
     if(!items.length)return;
+    const count=units(countItems()),orderTotal=money(total);
     const lines=items.map(x=>`
         <div class="checkoutReviewLine">
-            <img src="${checkoutPhoto(x)}"
-                alt="${escapeHtml(x.product.name)}">
+            <img src="${checkoutPhoto(x)}" alt="">
             <div class="checkoutReviewInfo">
                 <strong>${escapeHtml(x.product.name)}</strong>
-                ${x.customization?`<small>${escapeHtml(x.customization)}</small>`:''}
-                <small>Quantity: ${Number(x.quantity)}</small>
+                ${x.customization?`<small>${describeSelection(x.customization)}</small>`:''}
+                <small>${Number(x.quantity)} × ${money(x.unitPrice??x.product.price)}</small>
             </div>
             <b>${cost(x)}</b>
-        </div>
-    `).join('');
-    if(preview)return show('<h2>Preview checkout</h2>'+lines+'<b>Total '+money(total)+'</b><p>Sample cart only. No order has been placed.</p>');
-    show('<h2>Review order</h2>'+lines+'<p><strong>Pickup at Girar Market</strong></p><p>We will prepare your order for collection at the store.</p><p>Total '+money(total)+'</p><button id="place">Place order</button>');
-    $('#place').onclick=handle(async()=>{
-        const result=await api('/orders','POST',{});
+        </div>`).join('');
+    show(`<div id="review">
+        <div class="eyebrow">Checkout</div><h2>Review order</h2>
+        <div class="pickup">${pickupIcon}<div><strong>Store pickup at Girar Market</strong>
+        <div id="customer">Loading your contact details…</div></div></div>
+        <h3>Your order · ${count}</h3>${lines}
+        <div class="reviewEnd">
+          <div class="pickupFee">Store pickup <b>Free</b></div>
+          <div class="estimate">Order total <strong>${orderTotal}</strong></div>
+          <button id="place">Place order ${arrow}</button>
+        </div></div>`);
+    const contact=$('#customer');
+    api('/profile').then(data=>{
+        contact.textContent=[[data.firstName,data.lastName].filter(Boolean).join(' '),data.phone,data.email].filter(Boolean).join(' · ')||'No contact details on file.';
+    }).catch(()=>{contact.textContent='Contact details unavailable.';});
+    const place=$('#place');
+    place.onclick=handle(async()=>{
+        if(busy||!items.length||!place.isConnected)return;
+        busy=true;
+        const caption=place.innerHTML;
+        place.textContent='Placing order…';
+        dialog.classList.add('sending');
+        let result;
+        try{result=await api('/orders','POST',{});}
+        finally{
+            busy=false;
+            dialog.classList.remove('sending');
+            place.innerHTML=caption;
+        }
         update({});
         drawCart();
-        show('<h2>Order placed</h2><p>'+escapeHtml(result.orderId?'Order #'+result.orderId:'Thank you for shopping at Girar Market.')+'</p><p>Your order will be prepared for store pickup.</p>');
+        render();
+        show(`<div class="receipt">${icon('M4 13l5 5L20 6')}<h2>Order placed</h2>
+        <p>${escapeHtml(result.orderId?'Order #'+result.orderId:'Thank you for shopping at Girar Market.')}</p>
+        <div class="pickup"><strong>Store pickup at Girar Market</strong><br>${count} · ${orderTotal}</div>
+        <p>Your order will be prepared for store pickup.</p>
+        <button id="done" class="primary">Continue shopping ${arrow}</button></div>`);
+        $('#done').onclick=()=>{dialog.close();reset();location.hash='shop';};
     });
 }
 async function change(action,p,qty){
@@ -305,36 +534,33 @@ async function change(action,p,qty){
     try{
         if(action==='reset'){reset();return;}
         if(action==='details'){
-            show('<img class="detailImg" src="'+photo(p)+'" alt=""><h2>'+escapeHtml(p.name)+'</h2><p>'+escapeHtml(pack(p))+' · '+money(p.price)+'</p><p>'+escapeHtml(p.description)+'</p><button data-do="add" data-id="'+id(p)+'" '+(p.stock===0?'disabled':'')+'>+ Add to cart</button>');
+            show('<img class="detailImg" src="'+photo(p)+'" alt=""><h2>'+escapeHtml(p.name)+'</h2><p>'+escapeHtml(pack(p))+' · '+money(p.price)+'</p><p>'+escapeHtml(p.description)+'</p><button class="add" data-do="add" data-id="'+id(p)+'" '+(p.stock===0?'disabled':'')+'>'+(p.stock===0?'Sold out':'+ Add to cart')+'</button>');
             return;
         }
         if(action==='save'){
-            if(!preview&&!token)return login();
+            if(!token)return login();
             save(p,!saved.has(key(p)));
             flash(saved.has(key(p))?'Saved '+p.name:'Removed from saved products');
         }else{
             if(dialog.open)dialog.close();
-            if(!preview&&!token)return login();
+            if(!token)return login();
             if(action==='checkout')return await review();
             if(action==='clear'){
                 if(!confirm('Remove all items from your cart?'))return;
-                update(preview?{}:await api('/cart','DELETE'));
+                update(await api('/cart','DELETE'));
             }else{
                 const path='/cart/products/'+id(p), line=inCart(p);
                 if(action==='add'){
-                    if(preview){if(line)line.quantity++;else items.push({product:p,quantity:1});update();}
-                    else update(await api(path,'POST',{}));
+                    update(await api(path,'POST',{}));
                     flash('Added '+p.name);
                 }else if(action==='later'||action==='remove'){
-                    if(preview){items=items.filter(x=>x!==line);update();}
-                    else update(await api(path,'DELETE'));
+                    update(await api(path,'DELETE'));
                     if(action==='later')save(p,true);
                     flash(action==='later'?'Saved for later':'Removed '+p.name);
                 }else{
                     const quantity=qty??Number(line.quantity)+(action==='more'?1:-1);
                     if(!Number.isSafeInteger(quantity)||quantity<1)throw Error('Enter a whole number of at least 1.');
-                    if(preview){line.quantity=quantity;update();}
-                    else update(await api(path,'PUT',{quantity}));
+                    update(await api(path,'PUT',{quantity}));
                 }
             }
         }
@@ -348,11 +574,12 @@ document.addEventListener('click',e=>{
     const action=btn.dataset.do;
     if(btn.dataset.rail){
         const rail=$('#'+btn.dataset.rail);
-        rail.scrollBy({left:(action==='prev'?-1:1)*rail.clientWidth,behavior:'smooth'});
+        rail.scrollBy({left:(action==='prev'?-1:1)*rail.clientWidth,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
         return;
     }
     const product=products.find(p=>id(p)===Number(btn.dataset.id))||items.find(x=>id(x.product)===Number(btn.dataset.id))?.product;
-    change(action,product);
+    btn.setAttribute('aria-busy','true');
+    change(action,product).finally(()=>btn.removeAttribute('aria-busy'));
 });
 document.addEventListener('change',e=>{
     if(!e.target.matches('.step input'))return;
@@ -361,12 +588,28 @@ document.addEventListener('change',e=>{
     if(n!==line.quantity)change('set',line.product,n);
 });
 $('#basket').onclick=handle(async()=>{
-    if(!preview&&!token)return login();
-    if(!preview)update(await api('/cart'));
+    if(busy)return;
+    if(!token)return login();
+    update(await api('/cart'));
     if(location.hash==='#cart')showCart();else location.hash='cart';
 });
 page.addEventListener('click',e=>{if(e.target.closest('a[href="#shop"]'))reset();});
 function route(){
+    if(dialog.open)dialog.close();
+    const hash=location.hash;
+    const cart=hash==='#cart'&&!!token;
+    const view=cart?'cart':hash==='#restaurant'?'restaurant':hash==='#shop'?'shop':'home';
+    $('#landing').hidden=view!=='home';
+    $('#shop').hidden=view!=='shop';
+    if(view!=='shop')$('#filterPanel').close();
+    $('#saved').setAttribute('aria-pressed',String(favorites&&view==='shop'));
+    $('#dock').dataset.view=view;
+    $('#mobileBag').setAttribute('aria-current',cart?'page':'false');
+    document.body.dataset.view=view;
+    for(const a of document.querySelectorAll('.bar nav a,#dock a')){
+        if(a.hash===(view==='home'?'':'#'+view))a.setAttribute('aria-current','page');
+        else a.removeAttribute('aria-current');
+    }
     if(location.hash==='#restaurant'){
         showShop();
         showRestaurant();
@@ -374,31 +617,29 @@ function route(){
     }
     document.body.classList.remove('inRestaurant');
     $('#restaurantPage').hidden=true;
-    if(location.hash==='#cart'&&(preview||token))showCart();
+    if(location.hash==='#cart'&&!!token)showCart();
     else {
         showShop();
         render();
-        if(location.hash==='#shop')$('#shop').scrollIntoView();
-        else window.scrollTo(0,0);
+        window.scrollTo(0,0);
     }
 }
 async function start(){
-    if(preview){
-        products=[...sample];
-        categories=departments.map((name,i)=>({name,categoryId:i+1}));
-        $('#mode').textContent='Offline preview';
-        const initial=new URLSearchParams(location.search).get('basket')==='sample'?[[1,1],[2,1],[4,2]]:JSON.parse(sessionStorage.getItem('girarBasket')||'[]');
-        items=initial.map(([n,quantity])=>({product:sample.find(p=>id(p)===n),quantity})).filter(x=>x.product);
-    }else{
-        try{[products,categories]=await Promise.all([api('/products'),api('/categories')]);}
-        catch{$('#notice').innerHTML='Start the API on port 8080 and reload, or <a href="?preview=1">open the offline preview</a>.';return;}
+    try{[products,categories]=await Promise.all([api('/products'),api('/categories')]);}
+    catch{
+        $('#notice').innerHTML='The market is unavailable. <a href="">Try again</a>.';
+        $('#landing').hidden=true;
+        $('header').inert=$('footer').inert=$('#dock').inert=true;
+        return;
     }
     products.sort((a,b)=>Number(catalogImages.has(b.imageUrl))-Number(catalogImages.has(a.imageUrl))||Number(b.featured)-Number(a.featured));
     for(const category of categories)$('#category').add(new Option(category.name,String(category.categoryId)));
     updateSubcategories();
     update();
     if(token){try{update(await api('/cart'));}catch(e){flash(e.message);}}
+    $('#notice').textContent='';
+    setupHome();
     window.addEventListener('hashchange',route);
     route();
 }
-start().catch(e=>flash(e.message));
+start().catch(e=>{ $('#notice').textContent=e.message; });
