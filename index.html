@@ -4,13 +4,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Girar Market</title>
 <link rel="icon" href="images/seal.png">
-<link rel="stylesheet" href="market.css">
+<link rel="stylesheet" href="market.css"><link rel="stylesheet" href="restaurant.css">
 <div class="band"></div>
 <header>
 <a href="#" id="home"><img src="images/header.png" alt="Girar Market home"></a>
-<a href="#shop" class="shoplink">Shop</a>
+<a href="#shop" class="shoplink">Groceries</a><a href="#restaurant" class="restaurantLink">Restaurant</a>
 <label class="search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><input id="search" type="search" aria-label="Search groceries" placeholder="Search coffee, spices, fresh produce…"></label>
-<button id="saved"></button><button id="account">Account</button><button id="basket"></button>
+<button id="saved"></button><button id="account">Account</button><button id="signOut" type="button" hidden>Sign out</button><button id="basket"></button>
 </header>
 <main>
 <section class="hero"><div><h1>A taste of<br>Ethiopia</h1><a href="#shop">Shop now &nbsp; →</a></div></section>
@@ -29,9 +29,9 @@
 <button id="reset" type="button">Reset filters</button></div></details></div>
 <div id="grid"></div></section>
 </main>
-<section id="cartPage" hidden></section>
+<section id="restaurantPage" hidden></section><section id="cartPage" hidden></section>
 <footer><img width="53" src="images/seal.png" alt="Girar Market">Girar Market <small id="mode"></small><a href="#shop">Shop groceries ↑</a></footer>
 <dialog><button class="close" aria-label="Close">×</button><article></article><p id="error" role="alert"></p></dialog>
 <div id="toast" role="status"></div>
-<script src="config.js"></script><script src="catalog.js"></script><script src="market.js"></script>
+<script src="config.js"></script><script src="catalog.js"></script><script src="restaurant.js"></script><script src="market.js"></script>
 </html>
