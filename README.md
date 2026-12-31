@@ -121,6 +121,8 @@ Each authenticated customer has an independent shopping cart and profile.
 
 ## Testing
 
+The table below records the original storefront milestone. The integrated storefront also passed restaurant customization, shared cart, checkout and working environment acceptance checks.
+
 | Test Area | Result |
 | --- | --- |
 | Storefront acceptance | 11 of 11 passed |
@@ -136,7 +138,7 @@ Testing included product filters, cart quantities, individual item removal, save
 - The backend must be running for live shopping operations.
 - Saved products are stored locally in the browser.
 - Checkout does not process real payments.
-- Girar POS integration is planned for a future release.
+- Online orders currently support store pickup.
 
 ## Screenshots
 
@@ -183,6 +185,32 @@ https://github.com/nebiyumekonnen10/girar_market
 
 Project Board:
 https://github.com/users/nebiyumekonnen10/projects/8/views/1
+
+## Restaurant Ordering
+
+The restaurant page includes four signature platters, four customizable platter types, three drink flavors and four sides.
+
+Customers can choose platter sizes, preparation styles, ingredients and extra portions. The backend calculates the price before the item is added to the cart.
+
+Restaurant and grocery products share the same cart and pickup checkout. Completed checkouts appear as online orders in Girar POS.
+
+### Additional Files
+
+| File | Purpose |
+| --- | --- |
+| restaurant.js | Restaurant menu and customization |
+| restaurant.css | Restaurant layouts and responsive styling |
+| restaurant_images/ | 15 optimized restaurant image assets |
+
+The restaurant food images were created using AI for this academic storefront.
+
+### Integration Documentation
+
+- [Girar Market API](https://github.com/nebiyumekonnen10/girar_market)
+- [Girar POS](https://github.com/nebiyumekonnen10/girar_pos)
+- [Integration Guide](https://github.com/nebiyumekonnen10/girar_market/blob/main/docs/integration_guide.md)
+
+The existing screenshots document the original grocery storefront.
 
 ## Author
 
